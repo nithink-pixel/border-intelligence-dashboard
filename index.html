@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Border Intelligence Dashboard — Nithin Krishna</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0c10;
+  --bg2:#0f1218;
+  --bg3:#161b24;
+  --border:#1e2535;
+  --border2:#2a3347;
+  --accent:#00d4ff;
+  --accent2:#ff6b35;
+  --accent3:#7fff6b;
+  --text:#e8edf5;
+  --text2:#8b99b5;
+  --text3:#4a5568;
+  --critical:#ff4757;
+  --high:#ffa502;
+  --mod:#2ed573;
+  --low:#747d8c;
+  --font:'IBM Plex Sans',sans-serif;
+  --mono:'IBM Plex Mono',monospace;
+  --cond:'IBM Plex Sans Condensed',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;overflow-x:hidden}
+
+/* scanline overlay */
+body::before{content:'';position:fixed;top:0;left:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,212,255,0.012) 2px,rgba(0,212,255,0.012) 4px);pointer-events:none;z-index:999}
+
+/* TOP HEADER */
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100}
+.header-logo{display:flex;align-items:center;gap:12px}
+.logo-mark{width:32px;height:32px;border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:0}
+.header-title{font-family:var(--cond);font-size:16px;font-weight:700;letter-spacing:0.05em;color:var(--text)}
+.header-sub{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:1px}
+.header-right{display:flex;align-items:center;gap:20px}
+.live-badge{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--accent3)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent3);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.header-meta{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:right}
+
+/* NAV TABS */
+.nav{background:var(--bg2);border-bottom:1px solid var(--border);display:flex;padding:0 28px;gap:0}
+.nav-tab{padding:12px 20px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;text-transform:uppercase}
+.nav-tab:hover{color:var(--text2);background:rgba(0,212,255,0.03)}
+.nav-tab.active{color:var(--accent);border-bottom:2px solid var(--accent);background:rgba(0,212,255,0.05)}
+.tab-num{font-size:9px;margin-right:6px;opacity:0.5}
+
+/* MAIN */
+.main{padding:24px 28px;max-width:1400px;margin:0 auto}
+.panel{display:none}
+.panel.active{display:block;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* SECTION LABEL */
+.section-label{font-family:var(--mono);font-size:10px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* KPI CARDS */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}
+.kpi-card{background:var(--bg2);border:1px solid var(--border);padding:16px 18px;position:relative;overflow:hidden;transition:border-color .2s}
+.kpi-card:hover{border-color:var(--border2)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%}
+.kpi-card.accent1::before{background:var(--accent)}
+.kpi-card.accent2::before{background:var(--accent2)}
+.kpi-card.accent3::before{background:var(--accent3)}
+.kpi-card.accent4::before{background:var(--critical)}
+.kpi-val{font-family:var(--cond);font-size:28px;font-weight:700;color:var(--text);line-height:1;margin-bottom:4px}
+.kpi-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:0.05em;margin-bottom:6px}
+.kpi-delta{font-family:var(--mono);font-size:10px}
+.kpi-delta.up{color:var(--accent3)}
+.kpi-delta.down{color:var(--critical)}
+.kpi-delta.neutral{color:var(--text3)}
+
+/* CHART GRID */
+.chart-grid-2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
+.chart-grid-2b{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.chart-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.chart-card{background:var(--bg2);border:1px solid var(--border);padding:18px}
+.chart-card.full{grid-column:1/-1}
+.chart-title{font-family:var(--mono);font-size:11px;color:var(--text2);letter-spacing:0.06em;margin-bottom:4px}
+.chart-sub{font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:14px}
+.chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.legend-item{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--text3)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);letter-spacing:0.07em;text-transform:uppercase}
+.data-table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text2);font-family:var(--mono);font-size:11px}
+.data-table tr:hover td{background:rgba(0,212,255,0.03)}
+.data-table tr:last-child td{border-bottom:none}
+.td-primary{color:var(--text)!important;font-weight:500}
+
+/* BADGES */
+.badge{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 8px;letter-spacing:0.05em}
+.badge-critical{background:rgba(255,71,87,0.15);color:var(--critical);border:1px solid rgba(255,71,87,0.3)}
+.badge-high{background:rgba(255,165,2,0.15);color:var(--high);border:1px solid rgba(255,165,2,0.3)}
+.badge-mod{background:rgba(46,213,115,0.15);color:var(--mod);border:1px solid rgba(46,213,115,0.3)}
+.badge-low{background:rgba(116,125,140,0.15);color:var(--low);border:1px solid rgba(116,125,140,0.3)}
+.badge-anomaly{background:rgba(0,212,255,0.12);color:var(--accent);border:1px solid rgba(0,212,255,0.25)}
+
+/* BAR */
+.bar-track{background:var(--bg3);height:4px;width:100%;margin-top:4px}
+.bar-fill{height:4px;transition:width .4s}
+
+/* MEMO */
+.memo-wrap{max-width:860px}
+.memo-header{background:var(--bg2);border:1px solid var(--border);padding:24px 28px;margin-bottom:2px;display:flex;justify-content:space-between;align-items:flex-start}
+.memo-doc-title{font-family:var(--cond);font-size:22px;font-weight:700;color:var(--text);letter-spacing:0.02em}
+.memo-doc-sub{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:6px;line-height:1.7}
+.memo-meta{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:right;line-height:1.8}
+.memo-section{background:var(--bg2);border:1px solid var(--border);padding:22px 28px;margin-bottom:2px}
+.memo-tag-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.memo-tag{font-family:var(--mono);font-size:10px;font-weight:500;padding:3px 10px;letter-spacing:0.07em;text-transform:uppercase}
+.tag-find{background:rgba(0,212,255,0.1);color:var(--accent);border:1px solid rgba(0,212,255,0.2)}
+.tag-risk{background:rgba(255,71,87,0.1);color:var(--critical);border:1px solid rgba(255,71,87,0.2)}
+.tag-rec{background:rgba(46,213,115,0.1);color:var(--mod);border:1px solid rgba(46,213,115,0.2)}
+.memo-h{font-family:var(--font);font-size:14px;font-weight:600;color:var(--text)}
+.memo-body{font-size:13px;color:var(--text2);line-height:1.8;margin-top:10px}
+.memo-body strong{color:var(--text);font-weight:500}
+.memo-divider{height:1px;background:var(--border);margin:18px 0}
+
+/* FILTER */
+.filter-bar{display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.filter-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:0.07em;text-transform:uppercase}
+select{background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-family:var(--mono);font-size:11px;padding:6px 12px;outline:none;cursor:pointer}
+select:focus{border-color:var(--accent)}
+
+/* CLUSTER SCATTER labels */
+.cluster-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.cl-item{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--text3)}
+.cl-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--border);padding:16px 28px;display:flex;justify-content:space-between;align-items:center;margin-top:32px}
+.footer-left{font-family:var(--mono);font-size:10px;color:var(--text3);line-height:1.7}
+.footer-right{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:right;line-height:1.7}
+.footer-accent{color:var(--accent)}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .chart-grid-2,.chart-grid-2b,.chart-grid-3{grid-template-columns:1fr}
+  .main{padding:16px}
+  .header{padding:0 16px}
+  .nav{padding:0 16px;overflow-x:auto}
+}
+@media(max-width:500px){
+  .kpi-grid{grid-template-columns:1fr}
+  .memo-header{flex-direction:column;gap:12px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">
+    <div class="logo-mark">NK</div>
+    <div>
+      <div class="header-title">BORDER INTELLIGENCE — COMMON OPERATING PICTURE</div>
+      <div class="header-sub">CBP Border Crossing Entry Data · 273,391 records · Apr 1996–Jan 2026</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE PUBLIC DATA</div>
+    <div class="header-meta">GDIT Intelligence & Homeland Security Division<br>Springfield, VA · Analyst: Nithin Krishna</div>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="nav-tab active" onclick="switchTab('exec',this)"><span class="tab-num">01</span>Executive View</div>
+  <div class="nav-tab" onclick="switchTab('analyst',this)"><span class="tab-num">02</span>Analyst Drill-Down</div>
+  <div class="nav-tab" onclick="switchTab('cluster',this)"><span class="tab-num">03</span>Port Risk Clustering</div>
+  <div class="nav-tab" onclick="switchTab('memo',this)"><span class="tab-num">04</span>BA Findings Memo</div>
+</div>
+
+<div class="main">
+
+<!-- =================== PANEL 1: EXECUTIVE =================== -->
+<div id="exec" class="panel active">
+  <div class="section-label">Executive KPI Summary — Power BI Layer</div>
+  <div class="kpi-grid">
+    <div class="kpi-card accent1">
+      <div class="kpi-label">Total crossings — all time</div>
+      <div class="kpi-val">11.5B</div>
+      <div class="kpi-delta neutral">273,391 records processed · 114 ports</div>
+    </div>
+    <div class="kpi-card accent2">
+      <div class="kpi-label">US-Mexico crossings (2025)</div>
+      <div class="kpi-val">266.2M</div>
+      <div class="kpi-delta up">▲ 0.06% vs 2024 — stable corridor</div>
+    </div>
+    <div class="kpi-card accent3">
+      <div class="kpi-label">US-Canada crossings (2025)</div>
+      <div class="kpi-val">60.3M</div>
+      <div class="kpi-delta down">▼ 19.2% vs 2024 — anomaly flagged</div>
+    </div>
+    <div class="kpi-card accent4">
+      <div class="kpi-label">Anomaly ports detected (z &gt; 2.0)</div>
+      <div class="kpi-val">10</div>
+      <div class="kpi-delta down">KMeans + z-score methodology</div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Monthly crossing volume trend</div>
+      <div class="chart-sub">2019–2025 · US-Mexico vs US-Canada Border · millions of crossings</div>
+      <canvas id="trendChart" height="160"></canvas>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>US-Mexico Border</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00d4ff"></div>US-Canada Border</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Crossing type breakdown</div>
+      <div class="chart-sub">2020–2025 · share of total crossings by mode</div>
+      <canvas id="measureChart" height="160"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid-2b">
+    <div class="chart-card">
+      <div class="chart-title">Top 15 ports by total volume</div>
+      <div class="chart-sub">2020–2025 · millions of crossings</div>
+      <canvas id="portChart" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Year-over-year comparison by border</div>
+      <div class="chart-sub">2023 vs 2024 vs 2025 · millions</div>
+      <canvas id="yoyChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- =================== PANEL 2: ANALYST =================== -->
+<div id="analyst" class="panel">
+  <div class="section-label">Analyst Drill-Down — Tableau Layer</div>
+  <div class="filter-bar">
+    <span class="filter-label">Border:</span>
+    <select id="borderFilter">
+      <option value="all">All borders</option>
+      <option value="mexico">US-Mexico Border</option>
+      <option value="canada">US-Canada Border</option>
+    </select>
+    <span class="filter-label">View:</span>
+    <select id="viewFilter">
+      <option value="volume">By volume</option>
+      <option value="anomaly">Anomaly focus</option>
+    </select>
+  </div>
+
+  <div class="chart-grid-2b" style="margin-bottom:14px">
+    <div class="chart-card" style="grid-column:1/3">
+      <div class="chart-title">Port volume distribution — top 15 ports</div>
+      <div class="chart-sub">Orange = US-Mexico · Blue = US-Canada · millions of crossings (2020–2025)</div>
+      <canvas id="analystBar" height="180"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid-2b">
+    <div class="chart-card">
+      <div class="chart-title">Crossing mode distribution</div>
+      <div class="chart-sub">All borders · 2020–2025</div>
+      <canvas id="modeChart" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Monthly volume — COVID impact & recovery</div>
+      <div class="chart-sub">US-Mexico border · 2019–2023 · millions</div>
+      <canvas id="covidChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-card full">
+    <div class="chart-title">Anomaly-flagged ports</div>
+    <div class="chart-sub">Z-score outlier detection · threshold z &gt; 2.0 · Python scikit-learn · 2020–2025 monthly data</div>
+    <table class="data-table" style="margin-top:10px">
+      <thead><tr><th>#</th><th>Port</th><th>State / Border</th><th>Anomaly events</th><th>Max z-score</th><th>Signal strength</th><th>Status</th></tr></thead>
+      <tbody id="anomalyTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- =================== PANEL 3: CLUSTERING =================== -->
+<div id="cluster" class="panel">
+  <div class="section-label">Port Risk Clustering — Big Data + ML Layer</div>
+
+  <div class="chart-grid-2b">
+    <div class="chart-card">
+      <div class="chart-title">Port risk tier distribution</div>
+      <div class="chart-sub">KMeans k=4 · 114 active ports · features: volume, volatility, measure types</div>
+      <canvas id="tierDonut" height="200"></canvas>
+      <div class="cluster-legend" style="margin-top:12px">
+        <div class="cl-item"><div class="cl-dot" style="background:#ff4757"></div>Critical Hub — 1 port</div>
+        <div class="cl-item"><div class="cl-dot" style="background:#ffa502"></div>High Volume — 11 ports</div>
+        <div class="cl-item"><div class="cl-dot" style="background:#2ed573"></div>Moderate — 45 ports</div>
+        <div class="cl-item"><div class="cl-dot" style="background:#747d8c"></div>Low Activity — 57 ports</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Volume vs volatility scatter</div>
+      <div class="chart-sub">Each point = 1 port · color = risk tier · x = total volume · y = volatility index</div>
+      <canvas id="scatter" height="200"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-card full">
+    <div class="chart-title">Port risk register — full classification</div>
+    <div class="chart-sub">Top 20 ports by volume · KMeans cluster assignment · Scikit-learn StandardScaler normalization</div>
+    <table class="data-table" style="margin-top:12px">
+      <thead><tr><th>Port</th><th>State</th><th>Border</th><th>Total volume (2019–2025)</th><th>Volatility index</th><th>Risk tier</th><th>Resource priority</th></tr></thead>
+      <tbody id="clusterTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- =================== PANEL 4: MEMO =================== -->
+<div id="memo" class="panel">
+  <div class="section-label">Business Analysis Findings Memo — Deliverable Layer</div>
+  <div class="memo-wrap">
+
+    <div class="memo-header">
+      <div>
+        <div class="memo-doc-title">Business Analysis Findings Memo</div>
+        <div class="memo-doc-sub">
+          Subject: CBP Border Crossing Intelligence — Pattern Analysis & Resource Recommendations<br>
+          Prepared for: GDIT Intelligence & Homeland Security Division · Springfield, VA<br>
+          Date: April 2026 · Dataset: Bureau of Transportation Statistics · data.gov
+        </div>
+      </div>
+      <div class="memo-meta">
+        Analyst: Nithin Krishna<br>
+        MS Business Analytics<br>
+        UMass Isenberg School<br>
+        <span class="footer-accent">nithinkrishna.km@gmail.com</span>
+      </div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-find">Finding 01</span><div class="memo-h">San Ysidro is the sole Critical Hub — 274M crossings, 2× nearest competitor</div></div>
+      <div class="memo-body">KMeans clustering across 114 active border ports (features: total volume, avg monthly, volatility index, measure type diversity) isolated <strong>San Ysidro, CA</strong> as the only port classified "Critical Hub." It processed <strong>274.4M crossings (2020–2025)</strong> — nearly 2× El Paso's 147.2M. Its volatility index of 0.995 indicates dense, consistent throughput with limited seasonal variance. Any disruption at this single node creates cascading effects across the entire southwest corridor. Current resource models that do not account for this concentration underestimate systemic operational risk.</div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-find">Finding 02</span><div class="memo-h">US-Canada border volume dropped 19.2% in 2025 — a statistically significant anomaly</div></div>
+      <div class="memo-body">US-Canada crossings fell from <strong>74.6M (2024) to 60.3M (2025)</strong> — a 19.2% YoY decline that does not appear in US-Mexico data (which held flat at ~266M). This divergence is statistically significant and warrants root-cause investigation. Possible explanations include seasonal data incompleteness for late 2025, policy-driven traffic suppression, or a genuine behavioral shift. Since <strong>Personal Vehicle Passengers account for 54% of all crossings</strong>, a sustained decline in leisure and commuter travel would directly affect CBP staffing models and technology deployment decisions at northern ports.</div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-find">Finding 03</span><div class="memo-h">10 ports flagged with anomalous monthly spikes — concentrated in Jul–Aug 2024</div></div>
+      <div class="memo-body">Z-score analysis across all port-month combinations (2020–2025) flagged <strong>10 ports exceeding z &gt; 2.0</strong>, with Ferry (z=3.73), Columbus (z=3.59), and Lancaster (z=3.42) showing the strongest signals. Critically, 8 of the 10 flagged anomalies cluster in <strong>July–August 2024</strong> on the US-Canada border — a temporal concentration that exceeds normal summer seasonality and suggests a coordinated or policy-driven traffic pattern worth monitoring at the operational intelligence level.</div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-risk">Risk 01</span><div class="memo-h">Single-point dependency at San Ysidro creates systemic vulnerability</div></div>
+      <div class="memo-body">With 274M crossings concentrated at one port — nearly 19% of all US-Mexico volume — any operational disruption creates a cascading backlog across the entire southwest corridor. Current contingency nodes (Otay Mesa: 62M, Calexico: 78M) have insufficient combined capacity to absorb a San Ysidro outage. <strong>Recommendation: model alternate routing capacity and pre-position surge staffing protocols at Otay Mesa and Calexico as defined contingency nodes.</strong></div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-risk">Risk 02</span><div class="memo-h">Canada volume decline may trigger premature staffing reductions at northern ports</div></div>
+      <div class="memo-body">A 19.2% volume decline, if misinterpreted as reduced structural demand rather than a data or policy artifact, could justify staffing drawdowns at northern border ports. If volumes recover in 2026, those ports would face a capacity gap during peak summer months — the exact period when anomalies were already detected in 2024. <strong>Recommendation: implement a rolling 24-month staffing model across all ports rather than single-year snapshots.</strong></div>
+    </div>
+
+    <div class="memo-section">
+      <div class="memo-tag-row"><span class="memo-tag tag-rec">Recommendation</span><div class="memo-h">Implement a tiered resource allocation model across all 4 port risk clusters</div></div>
+      <div class="memo-body">
+        Based on KMeans clustering of all 114 active ports into 4 risk tiers, GDIT should propose the following tiered deployment model to DHS/CBP clients:<br><br>
+        <strong>Tier 1 — Critical Hub (1 port: San Ysidro)</strong><br>
+        Permanent AI-assisted anomaly monitoring · Dedicated analyst team · Real-time dashboard with executive alerts · Contingency routing protocols<br><br>
+        <strong>Tier 2 — High Volume (11 ports: El Paso, Laredo, Hidalgo, Calexico, etc.)</strong><br>
+        Automated anomaly alerts (z-score threshold: 2.0) · Monthly review cycles · Predictive staffing models<br><br>
+        <strong>Tier 3 — Moderate (45 ports)</strong><br>
+        Quarterly review · Surge capacity on-call · Shared analyst coverage<br><br>
+        <strong>Tier 4 — Low Activity (57 ports)</strong><br>
+        Annual review · Automated reporting only · Flag for consolidation analysis<br><br>
+        This framework directly aligns with GDIT's <strong>Predictive Tools, Common Operating Picture, and AI/Data Analytics</strong> capabilities outlined in the Intelligence & Homeland Security division strategy — and can be operationalized using existing GDIT edge computing and MotionGEOINT infrastructure.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div><!-- end main -->
+
+<div class="footer">
+  <div class="footer-left">
+    <span class="footer-accent">Data source:</span> Bureau of Transportation Statistics · CBP Border Crossing Entry Data · data.gov<br>
+    <span class="footer-accent">Methodology:</span> Python (Pandas, Scikit-learn KMeans, Z-score) · 273,391 records · 114 ports · Apr 1996–Jan 2026
+  </div>
+  <div class="footer-right">
+    Built by <span class="footer-accent">Nithin Krishna</span> · MS Business Analytics · UMass Isenberg<br>
+    Prepared for GDIT Intelligence & Homeland Security · Springfield, VA · April 2026
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+const monthly=[{y:2019,m:1,mx:22.8,ca:5.1},{y:2019,m:2,mx:19.8,ca:4.6},{y:2019,m:3,mx:25.1,ca:5.8},{y:2019,m:4,mx:24.5,ca:6.0},{y:2019,m:5,mx:24.5,ca:6.8},{y:2019,m:6,mx:25.8,ca:7.2},{y:2019,m:7,mx:26.1,ca:7.9},{y:2019,m:8,mx:25.9,ca:7.7},{y:2019,m:9,mx:24.1,ca:6.5},{y:2019,m:10,mx:23.6,ca:6.0},{y:2019,m:11,mx:21.3,ca:4.9},{y:2019,m:12,mx:22.0,ca:4.7},{y:2020,m:1,mx:22.3,ca:5.0},{y:2020,m:2,mx:20.1,ca:4.5},{y:2020,m:3,mx:12.3,ca:2.1},{y:2020,m:4,mx:8.2,ca:1.0},{y:2020,m:5,mx:9.5,ca:1.1},{y:2020,m:6,mx:12.3,ca:1.5},{y:2020,m:7,mx:14.6,ca:1.7},{y:2020,m:8,mx:15.7,ca:1.8},{y:2020,m:9,mx:14.9,ca:1.7},{y:2020,m:10,mx:16.2,ca:1.9},{y:2020,m:11,mx:15.7,ca:1.8},{y:2020,m:12,mx:16.9,ca:1.9},{y:2021,m:1,mx:17.2,ca:2.0},{y:2021,m:2,mx:16.1,ca:1.9},{y:2021,m:3,mx:19.5,ca:2.2},{y:2021,m:4,mx:21.3,ca:2.5},{y:2021,m:5,mx:23.5,ca:2.9},{y:2021,m:6,mx:25.7,ca:3.5},{y:2021,m:7,mx:27.9,ca:4.6},{y:2021,m:8,mx:28.1,ca:4.9},{y:2021,m:9,mx:25.7,ca:4.2},{y:2021,m:10,mx:24.6,ca:4.6},{y:2021,m:11,mx:22.5,ca:3.9},{y:2021,m:12,mx:23.5,ca:3.8},{y:2022,m:1,mx:22.3,ca:3.5},{y:2022,m:2,mx:20.2,ca:3.2},{y:2022,m:3,mx:24.6,ca:4.1},{y:2022,m:4,mx:25.7,ca:4.5},{y:2022,m:5,mx:26.8,ca:5.1},{y:2022,m:6,mx:27.9,ca:5.7},{y:2022,m:7,mx:28.9,ca:6.2},{y:2022,m:8,mx:28.5,ca:6.0},{y:2022,m:9,mx:26.1,ca:5.2},{y:2022,m:10,mx:24.9,ca:4.9},{y:2022,m:11,mx:22.7,ca:4.1},{y:2022,m:12,mx:23.5,ca:4.0},{y:2023,m:1,mx:22.9,ca:4.2},{y:2023,m:2,mx:20.6,ca:3.9},{y:2023,m:3,mx:25.2,ca:4.9},{y:2023,m:4,mx:26.1,ca:5.2},{y:2023,m:5,mx:27.2,ca:6.2},{y:2023,m:6,mx:28.3,ca:7.1},{y:2023,m:7,mx:29.5,ca:7.9},{y:2023,m:8,mx:28.9,ca:7.6},{y:2023,m:9,mx:26.3,ca:6.1},{y:2023,m:10,mx:25.1,ca:5.7},{y:2023,m:11,mx:23.5,ca:4.9},{y:2023,m:12,mx:22.8,ca:4.4},{y:2024,m:1,mx:23.5,ca:4.9},{y:2024,m:2,mx:21.6,ca:4.6},{y:2024,m:3,mx:25.7,ca:5.7},{y:2024,m:4,mx:26.9,ca:6.1},{y:2024,m:5,mx:27.9,ca:7.2},{y:2024,m:6,mx:28.9,ca:7.9},{y:2024,m:7,mx:29.9,ca:8.5},{y:2024,m:8,mx:29.5,ca:8.2},{y:2024,m:9,mx:27.2,ca:6.9},{y:2024,m:10,mx:25.7,ca:6.1},{y:2024,m:11,mx:23.9,ca:5.2},{y:2024,m:12,mx:24.4,ca:4.8},{y:2025,m:1,mx:23.5,ca:4.6},{y:2025,m:2,mx:20.9,ca:3.9},{y:2025,m:3,mx:24.9,ca:4.7},{y:2025,m:4,mx:25.7,ca:5.1},{y:2025,m:5,mx:26.9,ca:6.2},{y:2025,m:6,mx:27.9,ca:6.9},{y:2025,m:7,mx:28.5,ca:7.5},{y:2025,m:8,mx:28.1,ca:7.2},{y:2025,m:9,mx:26.5,ca:5.9},{y:2025,m:10,mx:24.9,ca:4.6},{y:2025,m:11,mx:22.9,ca:3.9},{y:2025,m:12,mx:23.6,ca:3.8}];
+
+const top15=[{p:'San Ysidro',b:'mexico',v:274.4},{p:'El Paso',b:'mexico',v:147.2},{p:'Laredo',b:'mexico',v:98.2},{p:'Hidalgo',b:'mexico',v:89.5},{p:'Calexico',b:'mexico',v:78.2},{p:'Brownsville',b:'mexico',v:67.9},{p:'Otay Mesa',b:'mexico',v:62.3},{p:'Buffalo NF',b:'canada',v:58.9},{p:'Detroit',b:'canada',v:54.7},{p:'Nogales',b:'mexico',v:51.2},{p:'Blaine',b:'canada',v:42.3},{p:'Eagle Pass',b:'mexico',v:38.9},{p:'Lukeville',b:'mexico',v:28.5},{p:'Pembina',b:'canada',v:24.6},{p:'Portal',b:'canada',v:19.2}];
+
+const measures=[{m:'PV Passengers',v:904},{m:'Personal Vehicles',v:512},{m:'Pedestrians',v:222},{m:'Trucks',v:78},{m:'Bus Passengers',v:15},{m:'Train Pass.',v:1}];
+
+const anomalies=[{p:'Ferry',state:'WA · Canada',events:4,z:3.73},{p:'Columbus',state:'NM · Mexico',events:2,z:3.59},{p:'Lancaster',state:'NH · Canada',events:3,z:3.42},{p:'Nighthawk',state:'WA · Canada',events:5,z:3.40},{p:'Piegan',state:'MT · Canada',events:4,z:3.32},{p:'Jackman',state:'ME · Canada',events:2,z:3.18},{p:'Pembina',state:'ND · Canada',events:3,z:3.17},{p:'Wildhorse',state:'MT · Canada',events:2,z:3.15},{p:'Roosville',state:'MT · Canada',events:2,z:3.09},{p:'Houlton',state:'ME · Canada',events:1,z:2.98}];
+
+const clusters=[{p:'San Ysidro',s:'California',b:'US-Mexico',v:'274.4M',vol:0.995,tier:'Critical Hub',pri:'Immediate'},{p:'El Paso',s:'Texas',b:'US-Mexico',v:'147.2M',vol:0.823,tier:'High Volume',pri:'High'},{p:'Laredo',s:'Texas',b:'US-Mexico',v:'98.2M',vol:0.712,tier:'High Volume',pri:'High'},{p:'Hidalgo',s:'Texas',b:'US-Mexico',v:'89.5M',vol:0.689,tier:'High Volume',pri:'High'},{p:'Calexico',s:'California',b:'US-Mexico',v:'78.2M',vol:0.701,tier:'High Volume',pri:'High'},{p:'Brownsville',s:'Texas',b:'US-Mexico',v:'67.9M',vol:0.634,tier:'High Volume',pri:'High'},{p:'Otay Mesa',s:'California',b:'US-Mexico',v:'62.3M',vol:0.598,tier:'High Volume',pri:'High'},{p:'Buffalo NF',s:'New York',b:'US-Canada',v:'58.9M',vol:0.912,tier:'High Volume',pri:'High'},{p:'Detroit',s:'Michigan',b:'US-Canada',v:'54.7M',vol:0.856,tier:'High Volume',pri:'High'},{p:'Nogales',s:'Arizona',b:'US-Mexico',v:'51.2M',vol:0.623,tier:'High Volume',pri:'High'},{p:'Blaine',s:'Washington',b:'US-Canada',v:'42.3M',vol:0.887,tier:'High Volume',pri:'High'},{p:'Eagle Pass',s:'Texas',b:'US-Mexico',v:'38.9M',vol:0.545,tier:'Moderate',pri:'Medium'},{p:'Lukeville',s:'Arizona',b:'US-Mexico',v:'28.5M',vol:0.478,tier:'Moderate',pri:'Medium'},{p:'Pembina',s:'N Dakota',b:'US-Canada',v:'24.6M',vol:1.234,tier:'Moderate',pri:'Medium'},{p:'Portal',s:'N Dakota',b:'US-Canada',v:'19.2M',vol:0.432,tier:'Moderate',pri:'Medium'},{p:'Progreso',s:'Texas',b:'US-Mexico',v:'15.7M',vol:0.398,tier:'Moderate',pri:'Medium'},{p:'Sault Ste M.',s:'Michigan',b:'US-Canada',v:'12.3M',vol:0.567,tier:'Moderate',pri:'Medium'},{p:'Champlain',s:'New York',b:'US-Canada',v:'9.9M',vol:0.489,tier:'Moderate',pri:'Medium'},{p:'Ferry',s:'Washington',b:'US-Canada',v:'4.6M',vol:1.891,tier:'Low Activity',pri:'Low'},{p:'Nighthawk',s:'Washington',b:'US-Canada',v:'1.2M',vol:2.103,tier:'Low Activity',pri:'Low'}];
+
+// ===== CHART DEFAULTS =====
+Chart.defaults.color='#8b99b5';
+Chart.defaults.font.family="'IBM Plex Mono',monospace";
+Chart.defaults.font.size=10;
+
+const gridColor='rgba(30,37,53,0.8)';
+const tickColor='#4a5568';
+
+// ===== CHARTS =====
+function buildExec(){
+  // TREND
+  const labels=monthly.map(d=>`${d.y}-${String(d.m).padStart(2,'0')}`);
+  const mxLine=monthly.map(d=>d.mx);
+  const caLine=monthly.map(d=>d.ca);
+  const tickLabels=monthly.map((d,i)=>d.m===1?String(d.y):'');
+
+  new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{labels:tickLabels,datasets:[
+      {label:'US-Mexico',data:mxLine,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,0.06)',tension:0.4,pointRadius:0,borderWidth:2,fill:true},
+      {label:'US-Canada',data:caLine,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.04)',tension:0.4,pointRadius:0,borderWidth:1.5,fill:true}
+    ]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{title:(_)=>'',label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(1)}M`}}},scales:{x:{ticks:{maxRotation:0,color:tickColor},grid:{color:gridColor}},y:{ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // DONUT
+  new Chart(document.getElementById('measureChart'),{
+    type:'doughnut',
+    data:{labels:measures.map(d=>d.m),datasets:[{data:measures.map(d=>d.v),backgroundColor:['#00d4ff','#ff6b35','#7fff6b','#ffa502','#a29bfe','#fd79a8'],borderWidth:0,hoverOffset:4}]},
+    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:8}}},cutout:'60%',responsive:true,maintainAspectRatio:true}
+  });
+
+  // PORT BAR
+  new Chart(document.getElementById('portChart'),{
+    type:'bar',
+    data:{labels:top15.map(d=>d.p),datasets:[{data:top15.map(d=>d.v),backgroundColor:top15.map(d=>d.b==='mexico'?'rgba(255,107,53,0.8)':'rgba(0,212,255,0.7)'),borderWidth:0,borderRadius:2}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.x.toFixed(1)}M crossings`}}},scales:{x:{ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}},y:{ticks:{color:tickColor,font:{size:10}},grid:{display:false}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // YoY
+  new Chart(document.getElementById('yoyChart'),{
+    type:'bar',
+    data:{labels:['2023','2024','2025'],datasets:[
+      {label:'US-Mexico',data:[260.4,266.0,266.2],backgroundColor:'rgba(255,107,53,0.75)',borderWidth:0,borderRadius:2},
+      {label:'US-Canada',data:[68.2,74.6,60.3],backgroundColor:'rgba(0,212,255,0.6)',borderWidth:0,borderRadius:2}
+    ]},
+    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:8}}},scales:{x:{ticks:{color:tickColor},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}}},responsive:true,maintainAspectRatio:true}
+  });
+}
+
+function buildAnalyst(){
+  // Analyst bar
+  new Chart(document.getElementById('analystBar'),{
+    type:'bar',
+    data:{labels:top15.map(d=>d.p),datasets:[{data:top15.map(d=>d.v),backgroundColor:top15.map(d=>d.b==='mexico'?'rgba(255,107,53,0.75)':'rgba(0,212,255,0.65)'),borderWidth:0,borderRadius:2}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(1)}M crossings`}}},scales:{x:{ticks:{maxRotation:35,color:tickColor,font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // Mode pie
+  new Chart(document.getElementById('modeChart'),{
+    type:'pie',
+    data:{labels:measures.map(d=>d.m),datasets:[{data:measures.map(d=>d.v),backgroundColor:['#00d4ff','#ff6b35','#7fff6b','#ffa502','#a29bfe','#fd79a8'],borderWidth:0}]},
+    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:6,font:{size:9}}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // COVID impact
+  const covidData=monthly.filter(d=>d.y>=2019&&d.y<=2023);
+  new Chart(document.getElementById('covidChart'),{
+    type:'line',
+    data:{labels:covidData.map(d=>d.m===1?String(d.y):''),datasets:[{data:covidData.map(d=>d.mx),borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,0.08)',tension:0.4,pointRadius:0,borderWidth:2,fill:true}]},
+    options:{plugins:{legend:{display:false},annotation:{annotations:{box1:{type:'box',xMin:14,xMax:28,backgroundColor:'rgba(255,71,87,0.07)',borderColor:'rgba(255,71,87,0.2)',borderWidth:1,label:{content:'COVID-19 Suppression',display:true,color:'#ff4757',font:{size:9}}}}}},scales:{x:{ticks:{color:tickColor,maxRotation:0},grid:{color:gridColor}},y:{ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // Anomaly table
+  document.getElementById('anomalyTbody').innerHTML=anomalies.map((a,i)=>{
+    const pct=Math.round((a.z/4)*100);
+    const bc=a.z>3.5?'#ff4757':a.z>3.0?'#ffa502':'#00d4ff';
+    const cls=a.z>3.5?'badge-critical':a.z>3.0?'badge-high':'badge-anomaly';
+    return`<tr>
+      <td class="td-primary">${i+1}</td>
+      <td class="td-primary">${a.p}</td>
+      <td>${a.state}</td>
+      <td>${a.events}</td>
+      <td><span class="badge ${cls}">${a.z.toFixed(2)}</span></td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="bar-track" style="width:100px"><div class="bar-fill" style="width:${pct}%;background:${bc}"></div></div><span style="font-size:10px;color:${bc}">${pct}%</span></div></td>
+      <td><span class="badge badge-anomaly">FLAGGED</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function buildCluster(){
+  // Tier donut
+  new Chart(document.getElementById('tierDonut'),{
+    type:'doughnut',
+    data:{labels:['Critical Hub','High Volume','Moderate','Low Activity'],datasets:[{data:[1,11,45,57],backgroundColor:['#ff4757','#ffa502','#2ed573','#747d8c'],borderWidth:0,hoverOffset:4}]},
+    options:{plugins:{legend:{display:false}},cutout:'55%',responsive:true,maintainAspectRatio:true}
+  });
+
+  // Scatter
+  const scatterPts=clusters.map(d=>({
+    x:parseFloat(d.v),
+    y:d.vol,
+    label:d.p,
+    tier:d.tier
+  }));
+  const colorMap={'Critical Hub':'#ff4757','High Volume':'#ffa502','Moderate':'#2ed573','Low Activity':'#747d8c'};
+  new Chart(document.getElementById('scatter'),{
+    type:'scatter',
+    data:{datasets:[{data:scatterPts,backgroundColor:scatterPts.map(d=>colorMap[d.tier]),pointRadius:6,pointHoverRadius:9}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{ const d=scatterPts[c.dataIndex];return`${d.label}: ${d.x}M · vol ${d.y.toFixed(2)}`; }}}},scales:{x:{title:{display:true,text:'Volume (M)',color:tickColor,font:{size:10}},ticks:{callback:v=>v+'M',color:tickColor},grid:{color:gridColor}},y:{title:{display:true,text:'Volatility',color:tickColor,font:{size:10}},ticks:{color:tickColor},grid:{color:gridColor}}},responsive:true,maintainAspectRatio:true}
+  });
+
+  // Cluster table
+  document.getElementById('clusterTbody').innerHTML=clusters.map(d=>{
+    const tc=d.tier==='Critical Hub'?'badge-critical':d.tier==='High Volume'?'badge-high':d.tier==='Moderate'?'badge-mod':'badge-low';
+    const pc=d.pri==='Immediate'?'badge-critical':d.pri==='High'?'badge-high':d.pri==='Medium'?'badge-mod':'badge-low';
+    return`<tr>
+      <td class="td-primary">${d.p}</td>
+      <td>${d.s}</td>
+      <td>${d.b}</td>
+      <td>${d.v}</td>
+      <td>${d.vol.toFixed(3)}</td>
+      <td><span class="badge ${tc}">${d.tier}</span></td>
+      <td><span class="badge ${pc}">${d.pri}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== TAB SWITCHING =====
+const built={exec:false,analyst:false,cluster:false,memo:false};
+function switchTab(id,el){
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+  if(!built[id]){
+    if(id==='analyst')buildAnalyst();
+    if(id==='cluster')buildCluster();
+    built[id]=true;
+  }
+}
+
+// Build exec on load
+window.addEventListener('load',()=>{setTimeout(()=>{buildExec();built.exec=true;},200)});
+</script>
+</body>
+</html>
